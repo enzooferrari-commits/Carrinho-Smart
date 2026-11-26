@@ -2,6 +2,7 @@
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 
+// LCD I2C
 LiquidCrystal_I2C lcd(0x20, 16, 2);
 
 // CONTROLE DE VELOCIDADE
@@ -20,6 +21,13 @@ const int farol2 = 7;
 
 bool escuro = false;
 
+// SENSOR DE RE E BUZZER
+const int trig = 9;
+const int echo = 10;
+const int buzzer = 8;
+
+float distancia = -1;
+
 void setup() {
   Serial.begin(9600);
 
@@ -32,8 +40,36 @@ void setup() {
   pinMode(farol1, OUTPUT);
   pinMode(farol2, OUTPUT);
 
+  pinMode(trig, OUTPUT);
+  pinMode(echo, INPUT);
+  pinMode(buzzer, OUTPUT);
+
+  digitalWrite(trig, LOW);
+  noTone(buzzer);
+
   lcd.setCursor(0, 0);
   lcd.print("CARRINHO SMART");
+
+  Serial.println("Sistema iniciado");
+}
+
+// MEDICAO DA DISTANCIA
+float medirDistancia() {
+  digitalWrite(trig, LOW);
+  delayMicroseconds(5);
+
+  digitalWrite(trig, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trig, LOW);
+
+  unsigned long duracao =
+    pulseIn(echo, HIGH, 30000UL);
+
+  if (duracao == 0) {
+    return -1;
+  }
+
+  return duracao * 0.0343 / 2.0;
 }
 
 void loop() {
@@ -69,16 +105,39 @@ void loop() {
   digitalWrite(farol1, escuro ? HIGH : LOW);
   digitalWrite(farol2, escuro ? HIGH : LOW);
 
+  // SENSOR DE RE
+  distancia = medirDistancia();
+
   // MONITOR SERIAL
+  Serial.println("----------------------");
+
   Serial.print("VELOCIDADE: ");
   Serial.print(velocidade);
   Serial.println(" km/h");
 
-  Serial.print("LUMINOSIDADE: ");
-  Serial.println(luminosidade);
-
   Serial.print("FAROIS: ");
   Serial.println(escuro ? "LIGADOS" : "DESLIGADOS");
 
-  delay(200);
+  Serial.print("DISTANCIA: ");
+
+  if (distancia < 0) {
+    Serial.println("SEM SINAL");
+  } else {
+    Serial.print(distancia);
+    Serial.println(" cm");
+  }
+
+  // ALERTA SONORO BASICO
+  if (distancia >= 0 && distancia <= 50) {
+
+    tone(buzzer, 1500);
+    Serial.println("BUZZER: LIGADO");
+
+  } else {
+
+    noTone(buzzer);
+    Serial.println("BUZZER: DESLIGADO");
+  }
+
+  delay(300);
 }
